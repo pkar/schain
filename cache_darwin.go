@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -76,8 +77,18 @@ func cacheLoad(vaultPath string) ([]byte, error) {
 func cacheForget(vaultPath string) error {
 	err := exec.Command(securityBin,
 		"delete-generic-password", "-s", keychainService(vaultPath)).Run()
+	return keychainForgetError(err)
+}
+
+func keychainForgetError(err error) error {
 	if err != nil {
-		return errNoCache
+		// security returns the OSStatus as an exit code: errSecItemNotFound
+		// (-25300) becomes 44. Other failures must reach the caller.
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 44 {
+			return errNoCache
+		}
+		return fmt.Errorf("keychain delete failed: %w", err)
 	}
 	return nil
 }

@@ -2,10 +2,12 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 )
 
@@ -28,6 +30,33 @@ type worktree struct {
 	main string // the checkout it was created from
 }
 
+// Git indirection files contain short paths, not arbitrary streams. Open
+// nonblocking before checking the descriptor so a FIFO cannot hang discovery.
+const maxGitMetadataSize = 16 << 10
+
+func readGitMetadata(path string) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() > maxGitMetadataSize {
+		return nil, fmt.Errorf("invalid git metadata file: %s", path)
+	}
+	blob, err := io.ReadAll(io.LimitReader(f, maxGitMetadataSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(blob) > maxGitMetadataSize {
+		return nil, fmt.Errorf("git metadata exceeds %d bytes: %s", maxGitMetadataSize, path)
+	}
+	return blob, nil
+}
+
 func findWorktree(dir string) *worktree {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
@@ -37,7 +66,7 @@ func findWorktree(dir string) *worktree {
 	if err != nil {
 		return nil
 	}
-	blob, err := os.ReadFile(filepath.Join(dir, ".git"))
+	blob, err := readGitMetadata(filepath.Join(dir, ".git"))
 	if err != nil {
 		return nil // absent, or a directory: this is a normal checkout
 	}
@@ -53,7 +82,7 @@ func findWorktree(dir string) *worktree {
 	if err != nil {
 		return nil
 	}
-	common, err := os.ReadFile(filepath.Join(gitDir, "commondir"))
+	common, err := readGitMetadata(filepath.Join(gitDir, "commondir"))
 	if err != nil {
 		return nil // submodule or something else, not a worktree
 	}
@@ -71,7 +100,7 @@ func findWorktree(dir string) *worktree {
 	if filepath.Dir(gitDir) != filepath.Join(c, "worktrees") {
 		return nil
 	}
-	backlink, err := os.ReadFile(filepath.Join(gitDir, "gitdir"))
+	backlink, err := readGitMetadata(filepath.Join(gitDir, "gitdir"))
 	if err != nil {
 		return nil
 	}

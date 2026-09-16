@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -264,7 +265,7 @@ func cmdSet(args []string) error {
 	for _, arg := range args {
 		k, inline, hasInline := strings.Cut(arg, "=")
 		if k == "" || strings.ContainsAny(k, "\x00") {
-			return fmt.Errorf("invalid key %q", arg)
+			return fmt.Errorf("invalid key %q", k)
 		}
 		if strings.HasPrefix(k, "-") {
 			return fmt.Errorf("invalid key %q (flags must come before keys)", k)
@@ -629,8 +630,12 @@ func cmdForget(args []string) error {
 	// --all can be hundreds of vaults, and on macOS each one is its own
 	// `security` process, so they go at once.
 	n := 0
-	for i, gone := range forEach(paths, func(p string) bool { return forgetCache(p) == nil }) {
-		if !gone {
+	var failures []error
+	for i, err := range forEach(paths, forgetCache) {
+		if err != nil {
+			if !errors.Is(err, errNoCache) {
+				failures = append(failures, fmt.Errorf("forget %s: %w", display(paths[i]), err))
+			}
 			continue
 		}
 		n++
@@ -640,6 +645,11 @@ func cmdForget(args []string) error {
 	}
 	if scope == scopeAll {
 		fmt.Fprintf(os.Stderr, "schain: forgot %d cached key(s) across %d vault(s)\n", n, len(paths))
+	}
+	if len(failures) > 0 {
+		return errors.Join(failures...)
+	}
+	if scope == scopeAll {
 		return nil
 	}
 	if n == 0 {

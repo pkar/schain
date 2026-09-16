@@ -128,9 +128,16 @@ func searchKey(vaultPath string) (uintptr, error) {
 		keyctlSearch, keySpecUserKeyring,
 		uintptr(unsafe.Pointer(typ)), uintptr(unsafe.Pointer(desc)), 0, 0)
 	if errno != 0 {
-		return 0, errNoCache
+		return 0, keySearchError(errno)
 	}
 	return id, nil
+}
+
+func keySearchError(errno syscall.Errno) error {
+	if errno == syscall.ENOKEY {
+		return errNoCache
+	}
+	return keyringErr("keyctl search", errno)
 }
 
 func cacheLoad(vaultPath string) ([]byte, error) {

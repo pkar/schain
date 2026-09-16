@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -8,6 +9,18 @@ import (
 	"testing"
 	"time"
 )
+
+func TestKeySearchErrors(t *testing.T) {
+	if err := keySearchError(syscall.ENOKEY); !errors.Is(err, errNoCache) {
+		t.Fatalf("missing key: %v", err)
+	}
+	for _, errno := range []syscall.Errno{syscall.EACCES, syscall.EPERM, syscall.ENOSYS} {
+		err := keySearchError(errno)
+		if err == nil || errors.Is(err, errNoCache) || !strings.Contains(err.Error(), errno.Error()) {
+			t.Fatalf("search failure lost: %v", err)
+		}
+	}
+}
 
 func TestKeyringErrorDoesNotDenyPartialStore(t *testing.T) {
 	for _, op := range []string{"keyctl setperm", "keyctl set_timeout", "rollback revoke", "rollback unlink"} {
