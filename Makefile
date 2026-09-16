@@ -2,14 +2,11 @@ GO      ?= go
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS ?= -s -w -X main.version=$(VERSION)
 
-# Install dir: PREFIX wins if given, else first user-writable candidate
-# (Homebrew on Apple Silicon, then /usr/local, then ~/.local), else
-# ~/.local/bin which install -d will create.
+# Install dir: default to ~/.local/bin; allow PREFIX or BINDIR overrides.
 ifdef PREFIX
 BINDIR ?= $(PREFIX)/bin
 else
-BINDIR ?= $(shell for d in /opt/homebrew/bin /usr/local/bin "$$HOME/.local/bin"; do \
-	[ -w "$$d" ] && { echo "$$d"; exit; }; done; echo "$$HOME/.local/bin")
+BINDIR ?= $(HOME)/.local/bin
 endif
 
 .PHONY: all help build test vet install uninstall clean
@@ -26,8 +23,7 @@ help:
 	@echo "  clean      remove build output"
 	@echo ""
 	@echo "variables: PREFIX (forces \$$PREFIX/bin), BINDIR, DESTDIR, GO [$(GO)]"
-	@echo "default install dir is the first user-writable of:"
-	@echo "  /opt/homebrew/bin /usr/local/bin ~/.local/bin"
+	@echo "default install dir: ~/.local/bin"
 
 build:
 	$(GO) build -trimpath -ldflags '$(LDFLAGS)' -o schain .

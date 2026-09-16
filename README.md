@@ -24,7 +24,7 @@ Or from a clone:
 make install
 ```
 
-No sudo needed anywhere: the installer and `make install` pick the first user-writable of `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` (created if missing); `go install` uses `$GOBIN` or `~/go/bin`. Force a location with `make install PREFIX=$HOME/.local` or `BINDIR=/some/bin`. Warns if the target dir is not on PATH.
+`make install` defaults to `~/.local/bin` (created if missing). The installer picks the first user-writable of `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`; `go install` uses `$GOBIN` or `~/go/bin`. Override the Makefile location with `make install PREFIX=/some/prefix` or `BINDIR=/some/bin`. Warns if the target dir is not on PATH.
 
 ## Usage
 
