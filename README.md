@@ -327,7 +327,7 @@ Notes worth having in mind:
 
 A child process cannot modify its parent shell's environment. Tools that appear to do that install a hook into your shell rc. schain instead either `exec`s your command directly, or `exec`s a fresh shell with the secrets in its environment. Exit the shell and the secrets are gone.
 
-The subshell is the same shell you invoked schain from (detected from the parent process, `$SHELL` as fallback) and starts as a login shell on macOS, matching terminal behavior, so your usual config loads. Its prompt is prefixed with `(schain ~/path/to/project) ` so it is obvious which shell holds which vault's secrets, wherever you cd. That works without touching your rc files: schain writes a throwaway init file that sources your normal startup files, prepends the marker, and deletes itself (bash, zsh, and fish; other shells get no marker). `$SCHAIN_ACTIVE` holds the vault path inside the subshell and guards against nesting.
+The subshell is the same shell you invoked schain from (detected from the parent process, `$SHELL` as fallback) and starts as a login shell on macOS, matching terminal behavior, so your usual config loads. Its prompt is prefixed with `(schain ~/path/to/project) ` so it is obvious which shell holds which vault's secrets, wherever you cd. That works without touching your rc files: schain writes a throwaway init file that sources your normal startup files, prepends the marker, and deletes itself (bash, zsh, and fish; other shells get no marker). `$SCHAIN_ACTIVE` holds the vault chain (`:`-separated, nearest last) inside the subshell and guards against nesting.
 
 ## Security design
 
