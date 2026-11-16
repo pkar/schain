@@ -250,6 +250,7 @@ func cmdSet(args []string) error {
 		switch args[0] {
 		case "--stdin":
 			stdin = true
+			stdinIsValues = true
 		case "--here", "--local":
 			here = true
 		case "--expand":

@@ -19,12 +19,22 @@ func ioctlTermios(fd uintptr, req uintptr, t *syscall.Termios) error {
 	return nil
 }
 
+// openTTY opens the controlling terminal. Tests swap it.
+var openTTY = func() (*os.File, error) { return os.OpenFile("/dev/tty", os.O_RDWR, 0) }
+
+// stdinIsValues is set by set --stdin: stdin holds the values, so a
+// passphrase must never be read from it.
+var stdinIsValues bool
+
 // readSecret prompts on the controlling terminal and reads a line with
 // echo disabled. Falls back to plain stdin when no tty is available
 // (e.g. piped input in scripts or tests).
 func readSecret(prompt string) ([]byte, error) {
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	tty, err := openTTY()
 	if err != nil {
+		if stdinIsValues {
+			return nil, fmt.Errorf("no terminal for the passphrase and stdin holds the values: use %s or schain remember", envAskpass)
+		}
 		fmt.Fprint(os.Stderr, prompt)
 		return readLine(os.Stdin)
 	}

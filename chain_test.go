@@ -668,6 +668,18 @@ func TestSetStdin(t *testing.T) {
 	}
 }
 
+// With --stdin and no terminal, a passphrase prompt fails rather than
+// reading a value as the passphrase.
+func TestStdinValuesNeverPassphrase(t *testing.T) {
+	oldTTY, oldFlag := openTTY, stdinIsValues
+	t.Cleanup(func() { openTTY, stdinIsValues = oldTTY, oldFlag })
+	openTTY = func() (*os.File, error) { return nil, os.ErrNotExist }
+	stdinIsValues = true
+	if _, err := readSecret("passphrase: "); err == nil || !strings.Contains(err.Error(), envAskpass) {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestSetWithoutHereWarnsAndWritesAncestor(t *testing.T) {
 	d := tree(t, "a")
 	pp := mkVault(t, d[0], "p", map[string]string{"A": "parent"})
