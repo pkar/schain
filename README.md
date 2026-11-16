@@ -43,6 +43,8 @@ saved 2 key(s)
 
 `KEY=value` also works (`schain set DEPLOY_ENV=staging`) and mixes with prompted keys. Careful: inline values land in shell history, use the prompt form for real secrets.
 
+A program storing a secret it made uses `schain set --stdin KEY...`: one line of stdin per key, never echoed and never in argv. The passphrase still comes from the terminal, the cache or `SCHAIN_ASKPASS`.
+
 Then run bare `schain` to get a subshell with the vars set:
 
 ```sh

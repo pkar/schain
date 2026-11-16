@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,6 +32,8 @@ usage:
   schain exec <cmd> ...    run one command with the chain's env
   schain set KEY...        store secrets (values prompted, hidden)
   schain set KEY=value     store secret inline (lands in shell history!)
+  schain set --stdin KEY.. read the values from stdin, one line per key,
+                           for programs storing what they made
   schain set --here KEY    store in a vault in this directory, creating
                            it even when a parent vault exists
   schain set --expand KEY  resolve ${SCHAIN_DIR}, ${HOME} or ${USER} in
@@ -236,12 +239,17 @@ func newPassphrase(path string) ([]byte, error) {
 	return p1, nil
 }
 
-const setUsage = "usage: schain set [--here] [--expand|--no-expand] KEY... | KEY=value..."
+const setUsage = "usage: schain set [--here] [--expand|--no-expand] [--stdin] KEY... | KEY=value..."
+
+// setInput is where set --stdin reads values. Tests swap it.
+var setInput io.Reader = os.Stdin
 
 func cmdSet(args []string) error {
-	here, expand, literal := false, false, false
+	here, expand, literal, stdin := false, false, false, false
 	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
 		switch args[0] {
+		case "--stdin":
+			stdin = true
 		case "--here", "--local":
 			here = true
 		case "--expand":
@@ -329,8 +337,16 @@ func cmdSet(args []string) error {
 	for _, arg := range args {
 		k, val, hasInline := strings.Cut(arg, "=")
 		if !hasInline {
-			typed, err := promptSecret(k + ": ")
-			if err != nil {
+			var typed []byte
+			if stdin {
+				// One line per key, never echoed: for a program handing
+				// over a value it made, while the passphrase still comes
+				// from the terminal.
+				typed, err = readLine(setInput)
+				if err != nil || len(typed) == 0 {
+					return fmt.Errorf("--stdin: no value for %s", k)
+				}
+			} else if typed, err = promptSecret(k + ": "); err != nil {
 				return err
 			}
 			val = string(typed)

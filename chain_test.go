@@ -620,6 +620,54 @@ func TestSetHereCreatesChildVault(t *testing.T) {
 	}
 }
 
+// set --stdin takes one line per key from stdin, prompts only for the
+// passphrase, and saves nothing when a value is missing.
+func TestSetStdin(t *testing.T) {
+	d := tree(t)
+	pp := mkVault(t, d[0], "p", map[string]string{"A": "old"})
+	stubCache(t, nil)
+	n := stubPrompt(t, "p", "p", "p")
+	stderr := captureStderr(t)
+	t.Chdir(d[0])
+	old := setInput
+	t.Cleanup(func() { setInput = old })
+
+	setInput = strings.NewReader("v-one\r\nv-two\n")
+	if err := cmdSet([]string{"--stdin", "A", "C=inline", "B"}); err != nil {
+		t.Fatal(err)
+	}
+	if *n != 1 {
+		t.Errorf("%d prompts, want only the passphrase", *n)
+	}
+	*n = 0
+	v, err := openVault(pp, []byte("p"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Secrets["A"] != "v-one" || v.Secrets["B"] != "v-two" || v.Secrets["C"] != "inline" {
+		t.Errorf("vault = %d keys", len(v.Secrets))
+	}
+	v.close()
+
+	for _, in := range []string{"v-three\n", "v-three\n\n"} {
+		setInput = strings.NewReader(in)
+		err = cmdSet([]string{"--stdin", "A", "B"})
+		if err == nil || !strings.Contains(err.Error(), "no value for B") || strings.Contains(err.Error(), "v-three") {
+			t.Errorf("%q: %v", in, err)
+		}
+	}
+	if v, err = openVault(pp, []byte("p")); err != nil {
+		t.Fatal(err)
+	}
+	defer v.close()
+	if v.Secrets["A"] != "v-one" {
+		t.Error("a failed --stdin set saved something")
+	}
+	if strings.Contains(stderr(), "v-one") || strings.Contains(stderr(), "v-three") {
+		t.Error("a value reached stderr")
+	}
+}
+
 func TestSetWithoutHereWarnsAndWritesAncestor(t *testing.T) {
 	d := tree(t, "a")
 	pp := mkVault(t, d[0], "p", map[string]string{"A": "parent"})
